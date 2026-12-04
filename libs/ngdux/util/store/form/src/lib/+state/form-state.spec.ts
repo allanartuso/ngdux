@@ -5,7 +5,7 @@ import { provideStore } from '@ngrx/store';
 import { firstValueFrom, of, Subject, throwError } from 'rxjs';
 import { FormFacade } from '../models/form.model';
 import { TestFormService } from '../models/form.fixture';
-import { createFormState, provideFormState } from './form-state';
+import { createFormState, KeyedFormStates, provideFormState, provideKeyedFormState } from './form-state';
 
 interface Resource {
   id: string;
@@ -125,5 +125,27 @@ describe('form state providers', () => {
     const state = reducer(initial, actions.loadSuccess({ resource }));
     expect(selectors.getResource({ custom: state })).toEqual(resource);
     expect(selectors.isReady({ custom: state })).toBe(true);
+  });
+});
+
+describe('keyed form state providers', () => {
+  const token = new InjectionToken<KeyedFormStates<Resource, string[], CreateResource>>('keyed form');
+  const resource = { id: 'one', name: 'Resource' };
+
+  it('loads each key into its own form state', () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideStore(),
+        provideKeyedFormState('form', token, TestFormService, Notifications),
+        { provide: Notifications, useValue: notificationService },
+      ],
+    });
+    const forms = TestBed.inject(token);
+    TestBed.inject(TestFormService).loadResource.mockReturnValue(of(resource));
+
+    forms.get('a').load({ id: resource.id });
+
+    expect(forms.get('a').resource()).toEqual(resource);
+    expect(forms.get('b').resource()).toBeUndefined();
   });
 });

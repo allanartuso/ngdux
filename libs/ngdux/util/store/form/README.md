@@ -108,6 +108,37 @@ export function provideFormState<DTO, ERROR, CREATE_DTO = DTO>(
 
 ```
 
+## Option 3 - One state per key, created at runtime
+
+Use `provideKeyedFormState` when the number of states is only known at runtime, for example one form per tab or
+dialog the user opens. `get(key)` returns the facade of the state with the feature key `${featureName}.${key}`,
+registering its reducer and effects on first use.
+
+```
+import { InjectionToken } from '@angular/core';
+import { KeyedFormStates, provideKeyedFormState } from '@ngdux/form';
+
+export type UserFormStates = KeyedFormStates<UserDto, ErrorDto, CreateUserDto>;
+export const UserFormStates = new InjectionToken<UserFormStates>('UserFormStates');
+
+// Route, component or application providers
+providers: [provideKeyedFormState('user', UserFormStates, UserService, NotificationService)];
+
+// Component
+export class UserTabComponent {
+  private readonly states = inject(UserFormStates);
+  readonly userId = input.required<string>();
+  readonly facade = computed(() => this.states.get(this.userId()));
+}
+```
+
+- Components that inject the same token share the states. A key's state lives until `remove(key)` or until the injector
+  that provides the token is destroyed; the next `get(key)` then starts from the initial state. Provide the token higher
+  (for example in the root) to share the states more widely or keep them longer.
+- Services and other dependencies of the effects are resolved in the injector that provides the token.
+- For custom states, use `provideKeyedStates` or `createKeyedStates` from `@ngdux/store-common` with a factory that
+  returns the reducer, the effects records and the facade for a feature key.
+
 ## Extending the state
 
 Add your own properties to the form state: declare the extended state, type the custom handlers with it and pass

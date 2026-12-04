@@ -5,7 +5,7 @@ import { provideStore } from '@ngrx/store';
 import { firstValueFrom, of, Subject } from 'rxjs';
 import { ListFacade, ListState } from '../models/list.model';
 import { TestListService } from '../models/list.fixture';
-import { createListState, provideListState } from './list-state';
+import { createListState, KeyedListStates, provideKeyedListState, provideListState } from './list-state';
 
 interface Summary {
   id: string;
@@ -135,5 +135,23 @@ describe('list state providers', () => {
       actions.loadPageSuccess({ resources: [{ key: 'custom-id' }], pagingOptions: initial.pagingOptions }),
     );
     expect(selectors.getAll({ custom: state })).toEqual([{ key: 'custom-id' }]);
+  });
+});
+
+describe('keyed list state providers', () => {
+  const token = new InjectionToken<KeyedListStates<Resource, string[], Summary, Params>>('keyed list');
+  const resources = [{ id: 'one', name: 'Resource' }];
+
+  it('loads each key into its own list state', () => {
+    TestBed.configureTestingModule({
+      providers: [provideStore(), provideKeyedListState('list', token, TestListService)],
+    });
+    const lists = TestBed.inject(token);
+    TestBed.inject(TestListService).loadResources.mockReturnValue(of(resources));
+
+    lists.get('a').loadPage();
+
+    expect(lists.get('a').resources()).toEqual(resources);
+    expect(lists.get('b').resources()).toEqual([]);
   });
 });
